@@ -7,9 +7,11 @@ import streamlit as st
 
 import screener_tab as dtab  # universe list, parse_tickers and the cached S&P 500 list
 
-SHOW = ["ticker", "signal", "ff_pair", "iv_diff_pts", "front_exp", "back_exp", "front_iv", "back_iv", "ff",
+SHOW = ["ticker", "strategy", "strategy_hint", "signal", "ff_pair", "iv_diff_pts", "front_exp", "back_exp", "front_iv", "back_iv", "ff",
         "iv30", "iv60", "fwd_vol", "fwd_var_neg", "hv20", "hv30", "iv_hv", "earnings", "earn_date", "atm_spread_pct", "atm_oi",
         "iv_source", "spot"]
+STRATEGIES = ["Calendar", "Calendar (weak)", "Calendar risky", "Short premium", "Long gamma", "Long vol",
+              "Earnings", "Event check", "Stay out", "No data"]
 SIGNALS = ["Calendar", "Calendar (earnings!)", "Premium rich", "Premium cheap", "Contango steep"]
 
 
@@ -90,12 +92,16 @@ def render():
     if (res["iv_source"] == "yahoo").mean() > 0.5:
         st.warning("Most names fell back to Yahoo's own IV (no live bid/ask). Re-run during market hours for reliable numbers.")
 
+    st.caption("Strategy = forward factor x IV/HV: high FF + rich/fair -> Calendar; high FF + cheap -> Calendar risky; "
+               "flat or contango FF + rich -> Short premium; flat + cheap -> Long gamma; contango + cheap -> Long vol; "
+               "earnings in window -> Earnings. Calendar (weak) = front-back IV below 4 pts (1 pt for index ETFs).")
     sig = res["signal"].fillna("")
     cols = st.columns(4)
     for col, k in zip(cols, ("Calendar", "Premium rich", "Premium cheap", "Calendar (earnings!)")):
         n = int(sig.str.split(", ").apply(lambda x: k in x).sum())
         col.metric(k, n)
 
+    strat = st.multiselect("Strategy", STRATEGIES, default=[], key="vol_f_strat", help="Empty = show all.")
     f1, f2, f3, f4 = st.columns(4)
     pick = f1.multiselect("Signal", SIGNALS, default=[], key="vol_f_sig", help="Empty = show all.")
     no_earn = f2.checkbox("Exclude earnings in window", value=True, key="vol_f_earn")
@@ -105,6 +111,8 @@ def render():
     view = res[(res["atm_oi"] >= int(min_oi)) & (res["iv_diff_pts"].fillna(-1e9) >= float(min_diff))]
     if no_earn:
         view = view[view["earnings"].fillna("") == ""]
+    if strat:
+        view = view[view["strategy"].isin(strat)]
     if pick:
         view = view[view["signal"].fillna("").str.split(", ").apply(lambda x: any(p in x for p in pick))]
     if view.empty:

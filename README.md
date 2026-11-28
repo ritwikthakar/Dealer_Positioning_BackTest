@@ -98,3 +98,8 @@ Files: `vol_tab.py` (UI) and `vol_screener.py` (logic, numpy/pandas only, no sci
 - Signals: Calendar (FF >= 0.20), Premium rich (IV/HV >= 1.30), Premium cheap (<= 0.80), Contango steep (FF <= -0.20);
   thresholds are editable. Only the 2-4 expiries that bracket the targets are downloaded per ticker.
 - Snapshot only (no IV rank from yfinance): download the CSV daily to build a history. Run during market hours.
+- Strategy hint (`strategy`, `strategy_hint`, filterable): forward factor x IV/HV grid. High FF + rich/fair IV/HV ->
+  Calendar; high FF + cheap -> Calendar risky (short front leg exposed to realized moves); flat/contango FF + rich ->
+  Short premium; flat + cheap -> Long gamma; contango + cheap -> Long vol (vega calendar only with low IV rank);
+  earnings in window -> Earnings; negative forward variance -> Event check. "Calendar (weak)" = front-back IV below
+  4 pts for single stocks / 1 pt for index ETFs (`INDEX_ETFS` in vol_screener.py).

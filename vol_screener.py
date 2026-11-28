@@ -194,6 +194,45 @@ def signals(row, ff_min=0.20, rich=1.30, cheap=0.80):
     return ", ".join(out)
 
 
+# Index / broad ETFs use the looser calendar rule (front-minus-back IV >= 1 pt instead of 4 pts for single stocks).
+INDEX_ETFS = set("SPY QQQ IWM DIA TLT GLD SLV XLF XLE XLK XLV XLY XLP XLI XLU SMH ARKK SPX XSP NDX RUT VXX".split())
+
+
+def strategy_hint(row, ff_min=0.20, rich=1.30, cheap=0.80, diff_stock=4.0, diff_index=1.0):
+    """(strategy, hint) from the forward factor x IV/HV grid, with earnings / event overrides.
+    FF high = front rich vs forward; flat = |FF| < ff_min; contango = FF <= -ff_min."""
+    if row.get("earnings"):
+        return "Earnings", f"Earnings {row['earnings']} expiry: front IV holds the event. Treat as an earnings trade, not a core calendar."
+    ff = row.get("ff_pair") if row.get("ff_pair") is not None else row.get("ff")
+    ih = row.get("iv_hv")
+    if ff is None or ih is None:
+        return "No data", "Missing forward factor or IV/HV."
+    vol = "rich" if ih >= rich else ("cheap" if ih <= cheap else "fair")
+    curve = "high" if ff >= ff_min else ("contango" if ff <= -ff_min else "flat")
+    if curve == "high" and row.get("fwd_var_neg"):
+        return "Event check", "Negative forward variance: an event is priced into the front. Check news before any calendar."
+    if curve == "high":
+        need = diff_index if row.get("ticker") in INDEX_ETFS else diff_stock
+        d = row.get("iv_diff_pts")
+        rule = "" if d is None or d >= need else f" Front-back IV {d:.1f} pts is below your {need:g}-pt rule."
+        if vol == "cheap":
+            return "Calendar risky", ("Front rich vs back, but the stock is moving more than options price; the short front "
+                                      "leg is exposed. Skip, or go small / double calendar." + rule)
+        best = " (best case: front rich in absolute terms too)" if vol == "rich" else ""
+        return ("Calendar" if not rule else "Calendar (weak)"), f"Sell rich front / buy back{best}." + rule
+    if curve == "flat":
+        if vol == "rich":
+            return "Short premium", "Iron condor / credit spreads (defined risk); watch for realized vol catching up."
+        if vol == "cheap":
+            return "Long gamma", "Long options / debit spreads ahead of a move."
+        return "Stay out", "No volatility edge."
+    if vol == "rich":
+        return "Short premium", "Contango + rich IV: sell front-month premium (condor / credit spreads)."
+    if vol == "cheap":
+        return "Long vol", "Long options / debit spreads; a vega calendar only if IV rank is also low (check OptionCharts)."
+    return "Stay out", "Contango with fair IV: vega calendar only if IV rank is low; otherwise no edge."
+
+
 def scan(ticker, spot, closes, chain, today, earn_date=None, front=30, back=60, max_spread=0.25,
          ff_min=0.20, rich=1.30, cheap=0.80):
     """One result row plus the per-expiry term table. chain columns: expiry (date), dte, strike, cp, bid, ask, oi, yiv."""
@@ -237,6 +276,7 @@ def scan(ticker, spot, closes, chain, today, earn_date=None, front=30, back=60, 
         "iv_source": "yahoo" if (used["iv_source"] == "yahoo").any() else "mid",
     }
     row["signal"] = signals(row, ff_min, rich, cheap)
+    row["strategy"], row["strategy_hint"] = strategy_hint(row, ff_min, rich, cheap)
     return row, term
 
 

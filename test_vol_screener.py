@@ -101,6 +101,21 @@ except ValueError:
     pass
 print("9 after-hours fallback")
 
+# ---- 9b. strategy hints across the grid
+H = lambda **k: vs.strategy_hint({"ticker": "XYZ", "earnings": "", "fwd_var_neg": False, "iv_diff_pts": 6.0, **k})[0]
+assert H(ff_pair=0.5, iv_hv=1.5) == "Calendar" and H(ff_pair=0.5, iv_hv=1.0) == "Calendar"
+assert H(ff_pair=0.5, iv_hv=1.5, iv_diff_pts=2.0) == "Calendar (weak)"
+assert vs.strategy_hint({"ticker": "SPY", "ff_pair": 0.5, "iv_hv": 1.5, "iv_diff_pts": 2.0, "earnings": ""})[0] == "Calendar"
+assert H(ff_pair=0.5, iv_hv=0.6) == "Calendar risky"
+assert H(ff_pair=0.0, iv_hv=1.5) == "Short premium" and H(ff_pair=0.0, iv_hv=0.6) == "Long gamma"
+assert H(ff_pair=0.0, iv_hv=1.0) == "Stay out"
+assert H(ff_pair=-0.4, iv_hv=1.5) == "Short premium" and H(ff_pair=-0.4, iv_hv=0.6) == "Long vol"
+assert H(ff_pair=5.0, iv_hv=1.5, fwd_var_neg=True) == "Event check"
+assert H(ff_pair=0.5, iv_hv=1.5, earnings="between") == "Earnings"
+assert H(ff_pair=None, ff=None, iv_hv=1.0) == "No data"
+assert row["strategy"] == "Calendar" and row2["strategy"] == "Stay out" and row3["strategy"] == "Earnings"
+print("9b strategy hints")
+
 # ---- 10. run() with a fake loader: sorting, failures
 def loader(t, front, back, today):
     if t == "ERR":
