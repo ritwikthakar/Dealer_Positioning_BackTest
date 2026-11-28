@@ -80,3 +80,21 @@ Tests: `python3 -m pytest test_portfolio_core.py -q`.
 
 ## Link
 https://dealerpositioningbacktest-vydwrk6jfuj4ysbptutjxa.streamlit.app/
+
+
+## Vol screener tab
+Tab after "Gamma screener" (also available before any option files are loaded). Scans the Liquid list, S&P 500 or your
+own tickers with free yfinance option chains for IV/HV and the forward volatility factor.
+Files: `vol_tab.py` (UI) and `vol_screener.py` (logic, numpy/pandas only, no scipy). Tests: `python3 test_vol_screener.py`.
+
+- HV20 / HV30: close-to-close realized vol. IV/HV = IV30 / HV30.
+- ATM IV per expiry is re-solved from the bid/ask mid (Yahoo's own IV is stale outside market hours); `iv_source = yahoo`
+  marks names that had to fall back to Yahoo's number.
+- FF = (front IV - forward IV) / forward IV, forward IV = sqrt((IV2^2 T2 - IV1^2 T1) / (T2 - T1)). Shown both
+  constant-maturity (default 30/60 days) and for the listed expiry pair nearest the targets (`ff_pair`, `iv_diff_pts`
+  = front-minus-back IV in vol points, matching the 4-pt single-stock / 1-1.5-pt index calendar rule).
+  FF is capped at 5.0 when the forward variance is negative (`fwd_var_neg`), which usually means an event in the front.
+- Earnings on or before the back expiry are flagged (`before front` / `between`) and excluded by default.
+- Signals: Calendar (FF >= 0.20), Premium rich (IV/HV >= 1.30), Premium cheap (<= 0.80), Contango steep (FF <= -0.20);
+  thresholds are editable. Only the 2-4 expiries that bracket the targets are downloaded per ticker.
+- Snapshot only (no IV rank from yfinance): download the CSV daily to build a history. Run during market hours.
