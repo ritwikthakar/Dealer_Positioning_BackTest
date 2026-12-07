@@ -82,24 +82,13 @@ Tests: `python3 -m pytest test_portfolio_core.py -q`.
 https://dealerpositioningbacktest-vydwrk6jfuj4ysbptutjxa.streamlit.app/
 
 
-## Vol screener tab
-Tab after "Gamma screener" (also available before any option files are loaded). Scans the Liquid list, S&P 500 or your
-own tickers with free yfinance option chains for IV/HV and the forward volatility factor.
-Files: `vol_tab.py` (UI) and `vol_screener.py` (logic, numpy/pandas only, no scipy). Tests: `python3 test_vol_screener.py`.
+## Forward factor tab
+Replaces the old Vol screener (also available before any option files are loaded). Search a ticker and every
+front/back expiry pair is ranked by forward factor, highest first, with free yfinance option chains.
+Files: `ff_tab.py` (UI) and `ff_core.py` (logic, numpy/pandas only). Tests: `python3 test_ff.py`.
 
-- HV20 / HV30: close-to-close realized vol. IV/HV = IV30 / HV30.
-- ATM IV per expiry is re-solved from the bid/ask mid (Yahoo's own IV is stale outside market hours); `iv_source = yahoo`
-  marks names that had to fall back to Yahoo's number.
-- FF = (front IV - forward IV) / forward IV, forward IV = sqrt((IV2^2 T2 - IV1^2 T1) / (T2 - T1)). Shown both
-  constant-maturity (default 30/60 days) and for the listed expiry pair nearest the targets (`ff_pair`, `iv_diff_pts`
-  = front-minus-back IV in vol points, matching the 4-pt single-stock / 1-1.5-pt index calendar rule).
-  FF is capped at 5.0 when the forward variance is negative (`fwd_var_neg`), which usually means an event in the front.
-- Earnings on or before the back expiry are flagged (`before front` / `between`) and excluded by default.
-- Signals: Calendar (FF >= 0.20), Premium rich (IV/HV >= 1.30), Premium cheap (<= 0.80), Contango steep (FF <= -0.20);
-  thresholds are editable. Only the 2-4 expiries that bracket the targets are downloaded per ticker.
-- Snapshot only (no IV rank from yfinance): download the CSV daily to build a history. Run during market hours.
-- Strategy hint (`strategy`, `strategy_hint`, filterable): forward factor x IV/HV grid. High FF + rich/fair IV/HV ->
-  Calendar; high FF + cheap -> Calendar risky (short front leg exposed to realized moves); flat/contango FF + rich ->
-  Short premium; flat + cheap -> Long gamma; contango + cheap -> Long vol (vega calendar only with low IV rank);
-  earnings in window -> Earnings; negative forward variance -> Event check. "Calendar (weak)" = front-back IV below
-  4 pts for single stocks / 1 pt for index ETFs (`INDEX_ETFS` in vol_screener.py).
+- Forward vol = sqrt((IV2^2 T2 - IV1^2 T1) / (T2 - T1)); forward factor = IV1 / forward vol - 1. T in calendar days.
+- Calls and puts are ranked separately, using ATM IV solved from the bid/ask mid.
+- Defaults: front >= 4 DTE, back <= 120 DTE, back / front <= 3, forward factor >= 0.20, leg OI >= 100.
+- Pairs with the company's earnings on or before the back expiry are hidden by default.
+- Negative forward variance has no forward factor; those pairs sit at the bottom under "Show all pairs".
