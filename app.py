@@ -15,7 +15,7 @@ import vanna_charm
 import screener_tab
 import ichimoku_tab
 import gamma_tab
-import vol_tab
+import ff_tab
 import portfolio_tab
 import chat_tab
 
@@ -245,7 +245,7 @@ for c, (k, label) in zip(cols, KIND_LABELS.items()):
 
 if "history" not in data or "chain" not in data:
     tab_need, tab_scr0, tab_ich0, tab_gam0, tab_vol0, tab_port0, tab_chat0 = st.tabs(
-        ["Score & regime", "Donchian screener", "Ichimoku screener", "Gamma screener", "Vol screener", "Portfolio", "Chat"])
+        ["Score & regime", "Donchian screener", "Ichimoku screener", "Gamma screener", "Forward factor", "Portfolio", "Chat"])
     with tab_need:
         st.info("Point the sidebar at the folder with your CSVs (or upload them). The option history and option chain "
                 "files are required; the others refine the score, regime and charts and are used when present.")
@@ -256,7 +256,7 @@ if "history" not in data or "chain" not in data:
     with tab_gam0:
         gamma_tab.render()
     with tab_vol0:                      # yfinance option chains, no option files needed
-        vol_tab.render()
+        ff_tab.render()
     with tab_port0:                     # the portfolio analyzer needs no option files either
         portfolio_tab.render()
     with tab_chat0:                     # no option data yet: the chat only knows about any screener results
@@ -342,7 +342,7 @@ def trend_card_ui(title, main_text, main_note, tc, kind):
 # ------------------------------------------------------------------ tabs
 tab_over, tab_strat, tab_dealer, tab_flow, tab_vol, tab_bt, tab_scr, tab_ich, tab_gam, tab_volscr, tab_port, tab_chat = st.tabs(
     ["Score & regime", "Strategies", "Dealer map", "Flow", "Volatility", "Backtest", "Donchian screener",
-     "Ichimoku screener", "Gamma screener", "Vol screener", "Portfolio", "Chat"])
+     "Ichimoku screener", "Gamma screener", "Forward factor", "Portfolio", "Chat"])
 
 with tab_over:
     c1, c2, c3, c4 = st.columns(4)
@@ -836,7 +836,7 @@ with tab_gam:
     gamma_tab.render()
 
 with tab_volscr:
-    vol_tab.render()
+    ff_tab.render()
 
 with tab_port:
     portfolio_tab.render()
