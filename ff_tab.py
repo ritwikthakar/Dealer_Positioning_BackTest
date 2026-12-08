@@ -12,6 +12,20 @@ def render():
         st.error("ff_core.py is missing. Copy it into the same folder as app.py and reboot the app.")
         return
 
+    scan_tab, debit_tab = st.tabs(["Pair scanner", "Debit calculator"])
+    with scan_tab:
+        _scanner(ff)
+    with debit_tab:
+        st.subheader("Debit calculator")
+        try:
+            import ff_debit
+        except ImportError:
+            st.error("ff_debit.py is missing. Copy it into the same folder as app.py and reboot the app.")
+            return
+        ff_debit.render()
+
+
+def _scanner(ff):
     st.subheader("Forward factor calculator")
     st.caption("Scans every expiry pair of one ticker. Forward factor = front IV / forward vol - 1. "
                "Positive = front rich vs the forward period (long calendar: sell front, buy back). Highest first.")

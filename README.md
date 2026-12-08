@@ -92,3 +92,9 @@ Files: `ff_tab.py` (UI) and `ff_core.py` (logic, numpy/pandas only). Tests: `pyt
 - Defaults: front >= 4 DTE, back <= 120 DTE, back / front <= 3, forward factor >= 0.20, leg OI >= 100.
 - Pairs with the company's earnings on or before the back expiry are hidden by default.
 - Negative forward variance has no forward factor; those pairs sit at the bottom under "Show all pairs".
+
+### Debit calculator (second sub-tab)
+Pick front and back expiry, a common strike, call or put, and enter the debit paid. Back price = front mark + debit;
+both IVs are solved with Black-Scholes (editable risk-free rate, default 4%, no dividends), then forward vol and forward
+factor. Front mark and stock price can be overridden. File: `ff_debit.py`. The pair scanner uses a different IV method
+(ATM, forward from put-call parity), so its numbers are not directly comparable.
