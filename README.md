@@ -108,3 +108,8 @@ when earnings fall on or before the back expiry.
 Under the payoff chart in both "Positions & advice" (trade detail) and "Evaluate a trade": forward factor per calendar,
 the change in today's value for separate front and back IV moves, P&L and breakevens at the first expiry for several back
 IV levels, and the back IV cushion at today's stock price. Files: `iv_impact.py`. Tests: `python3 test_iv_impact.py`.
+
+## Forward factor tab: Asset scanner
+Ranks the Liquid list, S&P 500 or your own tickers by forward factor for a 20d / 30d or 30d / 60d pair (dropdown),
+using the nearest listed expiries and ATM IV from Yahoo. Defaults: forward factor >= 20%, leg OI >= 500, names with
+earnings on or before the back expiry hidden. Files: `ff_assets.py`. Tests: `python3 test_ff_assets.py`.
