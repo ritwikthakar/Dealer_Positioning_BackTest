@@ -44,6 +44,31 @@ def from_debit(debit, front_mark, spot, strike, front_dte, back_dte, cp, rate=0.
     return out
 
 
+def max_debit(target_ff, front_mark, spot, strike, front_dte, back_dte, cp, rate=0.04):
+    """Highest debit (rounded down to the cent) that still gives forward factor >= target_ff, or None if unsolvable.
+    Inverts the formulas: forward vol = front IV / (1 + target), then the back IV and back price that go with it."""
+    if back_dte <= front_dte or front_dte <= 0 or target_ff <= -1:
+        return None
+    iv1 = solve_iv(front_mark, spot, strike, front_dte, cp, rate)
+    if iv1 is None:
+        return None
+    fwd = iv1 / (1 + target_ff)
+    iv2 = math.sqrt((fwd * fwd * (back_dte - front_dte) + iv1 * iv1 * front_dte) / back_dte)
+    t = back_dte / 365.0
+    grow = math.exp(rate * t)
+    back_price = float(ff.bs_price(spot * grow, strike, t, iv2, cp)) / grow
+    return math.floor((back_price - front_mark) * 100 + 1e-6) / 100
+
+
+def yf_earnings(ticker, today):
+    """Next earnings date, or None when unknown."""
+    try:
+        import yfinance as yf
+        return ff._earnings_date(yf.Ticker(ticker), today)
+    except Exception:
+        return None
+
+
 def quote(chain, cp, strike):
     """(mark, source) for one contract: bid/ask mid, else last trade, else (None, 'none')."""
     row = chain[(chain["cp"] == cp) & (chain["strike"] == strike)]
@@ -87,6 +112,28 @@ def yf_chain(ticker, expiry):
     return pd.concat(frames, ignore_index=True)
 
 
+def _max_debit_ui(target, limit, market, debit, earn, back):
+    st.metric(f"Max debit for forward factor >= {target:.0%}", "n/a" if limit is None else f"{limit:.2f}")
+    if earn is not None and earn <= back:
+        st.warning(f"Earnings {earn} falls on or before the back expiry. These IVs are not ex-earnings, so do not rely "
+                   "on this max debit.")
+    elif earn is None:
+        st.caption("Next earnings date unknown (normal for ETFs). Check it before relying on the max debit.")
+    if limit is None:
+        st.warning("Max debit cannot be calculated: no IV fits the front mark.")
+        return
+    if limit <= 0:
+        st.error("No positive debit reaches the target forward factor for this calendar.")
+        return
+    for name, value in (("Your debit", debit), ("Yahoo's current debit", market)):
+        if value is None or value == 0:
+            continue
+        if value <= limit + 1e-9:
+            st.success(f"{name} {value:.2f} is within the max debit ({limit:.2f}).")
+        else:
+            st.error(f"{name} {value:.2f} is above the max debit ({limit:.2f}) by {value - limit:.2f}.")
+
+
 def render():
     st.caption("Pick one calendar and enter the debit you paid (or plan to pay). The back option is valued at front mark "
                "+ debit, which gives the back IV, forward vol and forward factor that the debit implies.")
@@ -102,7 +149,8 @@ def render():
             return
         try:
             spot, exps = yf_expiries(ticker, today)
-            st.session_state["ffd"] = dict(ticker=ticker, spot=spot, exps=exps, chains={}, n=n)
+            st.session_state["ffd"] = dict(ticker=ticker, spot=spot, exps=exps, chains={}, n=n,
+                                           earn=yf_earnings(ticker, today))
         except Exception as e:
             st.error(f"Could not load {ticker}: {e}")
             return
@@ -150,13 +198,20 @@ def render():
                                  key=f"{pick}_fmark", help="Override with your broker's price if Yahoo is stale.")
     spot = d3.number_input("Stock price", 0.01, 1000000.0, round(s["spot"], 2), 0.05, format="%.2f", key=f"{k}_spot")
     rate = d4.number_input("Risk-free rate %", 0.0, 20.0, 4.0, 0.25, key="ffd_rate") / 100.0
+    target = st.number_input("Target forward factor % (for max debit)", -50.0, 500.0, 20.0, 1.0,
+                             key="ffd_target") / 100.0
 
     if market is not None:
         st.caption(f"Yahoo now: front {f_mark:.2f} ({f_src}), back {b_mark:.2f} ({b_src}), debit {market:.2f}.")
     if "mid" != f_src or "mid" != b_src:
         st.warning("No live bid/ask for at least one leg, so a quote may be stale or missing. Check the front mark.")
-    if front_mark <= 0 or debit == 0:
-        st.info("Enter the front mark and the debit paid.")
+    if front_mark <= 0:
+        st.info("Enter the front mark.")
+        return
+    legs = (front_mark, spot, strike, (front - today).days, (back - today).days, cp, rate)
+    _max_debit_ui(target, max_debit(target, *legs), market, debit, s.get("earn"), back)
+    if debit == 0:
+        st.info("Enter the debit paid to see its forward volatility and forward factor.")
         return
 
     r = from_debit(debit, front_mark, spot, strike, (front - today).days, (back - today).days, cp, rate)

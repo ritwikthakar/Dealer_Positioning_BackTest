@@ -98,3 +98,8 @@ Pick front and back expiry, a common strike, call or put, and enter the debit pa
 both IVs are solved with Black-Scholes (editable risk-free rate, default 4%, no dividends), then forward vol and forward
 factor. Front mark and stock price can be overridden. File: `ff_debit.py`. The pair scanner uses a different IV method
 (ATM, forward from put-call parity), so its numbers are not directly comparable.
+
+**Max debit:** the highest debit that still gives the target forward factor (default 20%, editable). Forward vol =
+front IV / (1 + target) is turned back into a back IV and back price; max debit = back price - front mark, rounded down.
+It depends on the front mark and stock price, so recalculate before entering. IVs are not ex-earnings: a warning shows
+when earnings fall on or before the back expiry.
