@@ -118,13 +118,31 @@ def chain(t, e):
     return pd.DataFrame([{"strike": 370.0, "cp": c, "bid": mid - 0.1, "ask": mid + 0.1, "last": mid} for c in "CP"])
 ff_debit.yf_expiries = lambda t, d: (341.34, exps)
 ff_debit.yf_chain = chain
+ff_debit.yf_earnings = lambda t, d: None
 shown = {}
 st.session_state.clear(); LOG["errors"].clear()
 st.metric = lambda label, value: shown.__setitem__(label, value)
+LOG["success"].clear()
 st.selectbox = lambda label, opts, index=0, **k: opts[index]
 st.radio = lambda label, opts, **k: "Put"
 ff_debit.render()
-assert not LOG["errors"], LOG["errors"]
+assert all("above the max debit" in x for x in LOG["errors"]), LOG["errors"]
 assert shown["Back theoretical"] == "36.77" and shown["Forward factor"].startswith("+")
 print("9 debit UI", shown["Back IV (implied)"], shown["Forward volatility"], shown["Forward factor"])
+
+# 10. max debit: paying it gives exactly the target; one cent more falls short
+legs = (32.97, 341.34, 370.0, 11, 24, "P", 0.04)
+for tgt in (0.0, 0.2, 0.5):
+    m = ff_debit.max_debit(tgt, *legs)
+    assert ff_debit.from_debit(m, *legs)["ff"] >= tgt - 1e-9
+    assert ff_debit.from_debit(m + 0.011, *legs)["ff"] < tgt
+assert ff_debit.max_debit(0.5, *legs) < ff_debit.max_debit(0.2, *legs)
+assert ff_debit.max_debit(0.2, 20.0, *legs[1:]) is None
+m = ff_debit.max_debit(0.2, *legs)
+assert shown["Max debit for forward factor >= 20%"] == f"{m:.2f}"
+assert m == 3.77 and len(LOG["errors"]) == 2          # 3.80 gives 19.54%, just short of 20%
+LOG["errors"].clear()
+ff_debit._max_debit_ui(0.2, 3.0, 3.5, 2.5, TODAY, TODAY + dt.timedelta(days=24))
+assert "above" in LOG["errors"][0] and "2.50" in LOG["success"][-1]
+print("10 max debit", m)
 print("all forward factor tests passed")
