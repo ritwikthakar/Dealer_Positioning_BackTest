@@ -103,3 +103,8 @@ factor. Front mark and stock price can be overridden. File: `ff_debit.py`. The p
 front IV / (1 + target) is turned back into a back IV and back price; max debit = back price - front mark, rounded down.
 It depends on the front mark and stock price, so recalculate before entering. IVs are not ex-earnings: a warning shows
 when earnings fall on or before the back expiry.
+
+## Portfolio tab: impact of IV changes
+Under the payoff chart in both "Positions & advice" (trade detail) and "Evaluate a trade": forward factor per calendar,
+the change in today's value for separate front and back IV moves, P&L and breakevens at the first expiry for several back
+IV levels, and the back IV cushion at today's stock price. Files: `iv_impact.py`. Tests: `python3 test_iv_impact.py`.
