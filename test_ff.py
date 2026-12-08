@@ -89,6 +89,8 @@ closes = pd.Series(341 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.0
 ff.market_today = lambda: TODAY
 ff.yf_data = lambda t, *a: (341.0, closes, mk(341.0, IV), None, [])
 import ff_tab
+import ff_assets
+ff_assets.render = lambda: None          # tested in test_ff_assets.py
 import ff_debit
 ff_debit.render = lambda: None          # tested separately below
 ff_tab.render()
