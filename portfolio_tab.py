@@ -222,6 +222,15 @@ def _settings():
 
 
 # ------------------------------------------------------------------------------------- positions & advice
+def _iv_impact(legs, m, S, key):
+    try:
+        import iv_impact
+    except ImportError:
+        st.error("iv_impact.py is missing. Copy it into the same folder as app.py and reboot the app.")
+        return
+    iv_impact.render(legs, m, S["today"], S["r"], S["q"], key=key)
+
+
 def _positions_tab(S):
     ss = st.session_state
     st.caption("One row per leg. Legs that share a trade name are analysed together (calendar, spread, condor...). "
@@ -358,6 +367,7 @@ def _detail(m, S, g):
                       help="Moves today's curve and the first-expiry curve of calendars; expiry curves of fully expired legs do not change.")
     mm = pc.analyze_trade(g, m["spot"], S["today"], S["r"], S["q"], iv_shift=shift / 100.0) if shift else m
     _payoff_chart(mm, m["spot"], title=f"{m['name']}  |  IV {shift:+d} pts" if shift else m["name"])
+    _iv_impact(g, m, S, "pf_pos_iv")
 
 
 # --------------------------------------------------------------------------------------- evaluate a trade
@@ -453,6 +463,8 @@ def _evaluate_tab(S, summary):
                    "alive and valued with its IV held fixed. What happens to the long leg after that depends on what you do next (close or roll). "
                    "A drop in back-month IV, or a rise in front-month IV, moves the real result; use the IV shift to stress it.")
     _payoff_chart(m, spot, title=f"{tpl} on {und}")
+    base = pc.analyze_trade(resolved, spot, today, S["r"], S["q"]) if shift else m     # unaffected by the slider above
+    _iv_impact(resolved, base, S, "pf_ev_iv_impact")
     st.button("Add to portfolio", key="pf_ev_add", on_click=_add_cb, args=(legs[pc.POSITION_COLS], f"{und} {tpl.lower()} {m['first_exp']:%d%b}"),
               help="Copies these legs (with the prices shown) into your positions.")
 
