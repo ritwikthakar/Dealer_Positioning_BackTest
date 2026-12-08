@@ -76,6 +76,7 @@ st.error = lambda m: LOG["errors"].append(m)
 st.success = lambda m: LOG["success"].append(m)
 st.columns = lambda n, *a, **k: [Ctx() for _ in range(n if isinstance(n, int) else len(n))]
 st.expander = st.form = lambda *a, **k: Ctx()
+st.tabs = lambda names: [Ctx() for _ in names]
 st.text_input = lambda *a, **k: " tsm "
 st.radio = lambda label, opts, **k: opts[0]
 st.number_input = lambda label, lo, hi, val, *a, **k: val
@@ -88,10 +89,42 @@ closes = pd.Series(341 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.0
 ff.market_today = lambda: TODAY
 ff.yf_data = lambda t, *a: (341.0, closes, mk(341.0, IV), None, [])
 import ff_tab
+import ff_debit
+ff_debit.render = lambda: None          # tested separately below
 ff_tab.render()
 assert not LOG["errors"], LOG["errors"]
 assert st.session_state["ff_res"]["ticker"] == "TSM" and "Best pair" in LOG["success"][0]
 col = LOG["frames"][0]["Forward factor %"]
 assert col.is_monotonic_decreasing and (col >= 20).all()
 print("7 tab")
+
+# 8. debit calculator: reference TSM 370 put (front 32.97, debit 3.80); the reference tool shows 55.31 / 50.46 / 20.15
+import importlib
+importlib.reload(ff_debit)
+r = ff_debit.from_debit(3.80, 32.97, 341.34, 370.0, 11, 24, "P", 0.04)
+assert abs(r["back_price"] - 36.77) < 1e-9 and r["error"] is None
+assert abs(r["front_iv"] - 0.6062) < 0.01 and abs(r["back_iv"] - 0.5531) < 0.01
+assert abs(r["fwd_vol"] - 0.5046) < 0.01 and abs(r["ff"] - 0.2015) < 0.015
+assert ff_debit.from_debit(3.0, 32.97, 341.34, 370.0, 11, 24, "P")["ff"] > r["ff"]
+assert ff_debit.from_debit(3.80, 20.0, 341.34, 370.0, 11, 24, "P")["error"]          # below intrinsic
+assert "Negative" in ff_debit.from_debit(-3.0, 32.97, 341.34, 370.0, 11, 24, "P")["error"]
+assert ff_debit.from_debit(1.0, 5.0, 100.0, 100.0, 20, 20, "C")["error"]
+print("8 debit maths")
+
+# 9. debit calculator UI with a fake loader
+exps = [TODAY + dt.timedelta(days=d) for d in (11, 24)]
+def chain(t, e):
+    mid = 32.97 if e == exps[0] else 36.77
+    return pd.DataFrame([{"strike": 370.0, "cp": c, "bid": mid - 0.1, "ask": mid + 0.1, "last": mid} for c in "CP"])
+ff_debit.yf_expiries = lambda t, d: (341.34, exps)
+ff_debit.yf_chain = chain
+shown = {}
+st.session_state.clear(); LOG["errors"].clear()
+st.metric = lambda label, value: shown.__setitem__(label, value)
+st.selectbox = lambda label, opts, index=0, **k: opts[index]
+st.radio = lambda label, opts, **k: "Put"
+ff_debit.render()
+assert not LOG["errors"], LOG["errors"]
+assert shown["Back theoretical"] == "36.77" and shown["Forward factor"].startswith("+")
+print("9 debit UI", shown["Back IV (implied)"], shown["Forward volatility"], shown["Forward factor"])
 print("all forward factor tests passed")
