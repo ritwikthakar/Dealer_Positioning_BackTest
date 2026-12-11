@@ -18,12 +18,13 @@ import gamma_tab
 import ff_tab
 import portfolio_tab
 import chat_tab
+import levels
 
 st.set_page_config(page_title="Regime & Strategy Selector", layout="wide")
 
 # app.py and core.py must come from the same release. A stale cached module is reloaded once; a genuinely
 # old core.py file stops the app with a clear message instead of a KeyError deep inside a tab.
-EXPECTED_CORE = "2026-11-23.2"
+EXPECTED_CORE = "2026-12-11.1"
 if getattr(core, "CORE_VERSION", None) != EXPECTED_CORE:
     core = importlib.reload(core)
 if getattr(core, "CORE_VERSION", None) != EXPECTED_CORE:
@@ -299,6 +300,80 @@ if age >= 1:
                "re-export the files before trading.")
 
 d, g = R["direction"], R["regime"]
+
+# Flip / wall levels: zone read, level-anchored candidates and notes on the matrix strategies (levels.py).
+try:
+    L = levels.analyse_levels(R)
+    levels.annotate(R["strategies"], L["features"])
+except Exception as _lvl_err:  # the levels read is an add-on: never block the rest of the app
+    L = None
+    st.warning(f"Flip / wall levels unavailable: {_lvl_err}")
+R["levels"] = L
+
+
+def _pct(x, signed=False):
+    return "n/a" if pd.isna(x) else (f"{x:+.1%}" if signed else f"{x:.1%}")
+
+
+def levels_panel(L):
+    """Flip, walls and where spot sits between them, with the stance that follows."""
+    st.subheader("Gamma flip and walls")
+    if not L:
+        st.info("Levels need the GEX-by-strike and/or GEX-by-expiration file.")
+        return
+    f, b = L["features"], L["bias"]
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Gamma flip", "n/a" if pd.isna(f["flip"]) else f"{f['flip']:.1f}")
+    c1.caption(L["flip_source"])
+    c2.metric("Put wall", "n/a" if pd.isna(f["put_wall"]) else f"{f['put_wall']:.1f}")
+    c3.metric("Call wall", "n/a" if pd.isna(f["call_wall"]) else f"{f['call_wall']:.1f}")
+    c4.metric("Spot vs flip", _pct(f["flip_dist_pct"], True))
+    c4.caption("+ above the flip, - below")
+    c5.metric("Position in wall range", "n/a" if pd.isna(f["range_pos"]) else f"{f['range_pos']:.0%}")
+    c5.caption("0% = put wall, 100% = call wall")
+    st.markdown(f"**{f['zone']}**: {b['stance']}")
+    for n in b["notes"]:
+        st.caption(n)
+    if b["builders"]:
+        st.caption("Level-anchored candidates are listed at the bottom of the Strategies tab.")
+
+
+def levels_history_ui(R, log):
+    """How often the walls held next session / next week, by zone. Needs the levels recorded over time."""
+    st.subheader("Flip / wall history test")
+    src, label = levels.level_frame(R["hist"]), "option history file"
+    if src is None or len(src) < 10:
+        src, label = levels.level_frame(log), "daily snapshot log"
+    n = 0 if src is None else len(src)
+    if src is None or n < 10:
+        st.info(f"{n} day(s) with flip / wall levels so far. The test needs 10+ rows: save a snapshot after each "
+                "export (Daily snapshot log above), or add 'Gamma Flip', 'GEX Put Wall' and 'GEX Call Wall' columns to "
+                "the option history file.")
+        return
+    lh = levels.level_history(src)
+    st.caption(f"{n} days of levels from the {label} ({src['date'].iloc[0].date()} to {src['date'].iloc[-1].date()}). "
+               "Each day's own walls are compared with later closes: closes only, no intraday highs or lows.")
+    last = lh.iloc[-1]
+    m1, m2, m3 = st.columns(3)
+    for col, key, name in ((m1, "flip_chg_5d", "Flip, 5-session change"), (m2, "put_wall_chg_5d", "Put wall, 5-session change"),
+                           (m3, "call_wall_chg_5d", "Call wall, 5-session change")):
+        col.metric(name, "n/a" if pd.isna(last[key]) else f"{last[key]:+.1f} pts")
+    c1, c2 = st.columns(2)
+    h = c1.radio("Forward horizon", [1, 5], horizontal=True, key="lvl_h", format_func=lambda x: f"{x} session(s)")
+    by = c2.radio("Group by", ["zone", "flip_state", "wall_state"], horizontal=True, key="lvl_by")
+    t = levels.wall_stats(lh, int(h), by)
+    if t.empty:
+        st.caption("No rows with a forward close yet.")
+    else:
+        show = t.copy()
+        for c in ("avg_abs_move", "avg_move", "inside_walls", "broke_put_wall", "broke_call_wall"):
+            show[c] = (show[c] * 100).round(1)
+        show = show.rename(columns={"avg_abs_move": "avg |move| %", "avg_move": "avg move %", "inside_walls": "closed inside walls %",
+                                    "broke_put_wall": "closed below put wall %", "broke_call_wall": "closed above call wall %"})
+        st.dataframe(show, hide_index=True)
+        st.caption("Rows with reliable = False have fewer than 20 observations: treat them as anecdotes, not edges. "
+                   "Compare 'avg |move|' above vs below the flip to see whether dealer amplification shows up in this ticker.")
+    st.line_chart(lh.set_index("date")[["spot", "put_wall", "call_wall", "flip"]])
 
 
 def trend_card_ui(title, main_text, main_note, tc, kind):
@@ -623,9 +698,9 @@ with tab_strat:
     st.write(f"Matrix cell: **{d['band']} / {g['effective']} gamma**. Prices are natural fills "
              "(buy at ask, sell at bid); P&L per 1 contract, evaluated at the earliest expiry; "
              "multi-expiry structures use Black-Scholes with each leg's chain IV held flat (model-based).")
-    for i, s in enumerate(R["strategies"]):
+    def render_strategy(label, s, expanded=False):
         tag = "" if s.eligible else "  [NOT ELIGIBLE]"
-        with st.expander(f"{i + 1}. {s.name}{tag}  -  {s.source}", expanded=(i == 0)):
+        with st.expander(f"{label}. {s.name}{tag}  -  {s.source}", expanded=expanded):
             legs = pd.DataFrame([{
                 "side": "Buy" if l.qty > 0 else "Sell", "qty": abs(l.qty), "expiry": str(l.exp.date()),
                 "DTE": (l.exp - asof).days, "type": "Call" if l.cp == "C" else "Put", "strike": l.strike,
@@ -649,8 +724,19 @@ with tab_strat:
             st.caption(f"P&L at {s.eval_date.date()} vs QQQ price. Net debit negative = credit. "
                        "POP is a lognormal estimate at ATM IV, not a forecast.")
 
+    for i, s in enumerate(R["strategies"]):
+        render_strategy(str(i + 1), s, expanded=(i == 0))
+    if L and L["strategies"]:
+        st.subheader("Level-anchored candidates")
+        st.caption(f"{L['features']['zone']}: {L['bias']['stance']}. Short strikes are placed against the gamma flip and "
+                   "walls instead of the expected-move edge; they do not change the matrix ranking above and are not "
+                   "counted in the stay-out gate.")
+        for j, s in enumerate(L["strategies"]):
+            render_strategy(f"L{j + 1}", s, expanded=(j == 0 and not R["strategies"]))
+
 full = None            # the snapshot log, set inside the Dealer map tab when open-interest data exists
 with tab_dealer:
+    levels_panel(L)
     w = R["walls"]
     if not w:
         st.info("Add the GEX-by-strike file to see walls.")
@@ -753,6 +839,8 @@ with tab_dealer:
         st.dataframe(full.tail(30), hide_index=True)
         st.download_button("Download log (including today's row)", full.to_csv(index=False).encode("utf-8"),
                            file_name="oi_snapshots.csv", mime="text/csv", key="snap_dl")
+
+    levels_history_ui(R, full)
 
 if vc_trend_slot is not None:
     with vc_trend_slot:

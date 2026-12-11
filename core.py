@@ -20,7 +20,7 @@ import pandas as pd
 
 import vanna_charm
 
-CORE_VERSION = "2026-11-23.2"   # app.py refuses to run against a core.py with a different stamp
+CORE_VERSION = "2026-12-11.1"   # app.py refuses to run against a core.py with a different stamp
 
 BANDS = ["Bearish", "Mild Bearish", "Neutral", "Mild Bullish", "Bullish"]
 
@@ -1182,7 +1182,7 @@ SNAP_COLS = ["asof", "spot", "band", "score", "gamma_regime", "net_gex_window", 
              "put_wall_put_oi", "put_wall_put_chg", "call_wall_call_oi", "call_wall_call_chg", "win_net_call_chg",
              "win_net_put_chg", "win_put_add_share", "win_gross_turnover", "win_known_share", "win_net_dgex",
              "top_put_add_strike", "top_call_add_strike", "vanna_put_sh_per_pt", "charm_put_sh_per_day", "vanna_call_sh_per_pt", "charm_call_sh_per_day",
-             "squeeze_level"]
+             "squeeze_level", "put_wall_gex", "call_wall_gex"]
 
 
 def snapshot_row(R: dict) -> dict:
@@ -1194,7 +1194,8 @@ def snapshot_row(R: dict) -> dict:
     row.update({"asof": str(pd.Timestamp(R["asof"]).date()), "spot": round(float(R["spot"]), 2), "band": d["band"],
                 "score": round(float(d["score"]), 4), "gamma_regime": g["effective"],
                 "net_gex_window": float(g["net"]), "agg_flip": float(af["flip"]) if af else nan,
-                "put_wall": wl.get("put_wall", nan), "call_wall": wl.get("call_wall", nan)})
+                "put_wall": wl.get("put_wall", nan), "call_wall": wl.get("call_wall", nan),
+                "put_wall_gex": wl.get("put_wall_gex", nan), "call_wall_gex": wl.get("call_wall_gex", nan)})
     vc, sq = R.get("vanna_charm"), R.get("squeeze")
     if vc and vc.get("ok"):
         row.update({"vanna_put_sh_per_pt": vc["put_vanna"], "charm_put_sh_per_day": vc["put_charm"],
@@ -1269,6 +1270,8 @@ def analyse(data: dict, weights: dict, opts: dict) -> dict:
         walls = {
             "put_wall": float(near.loc[near["put_gex"].idxmin(), "strike"]),
             "call_wall": float(near.loc[near["call_gex"].idxmax(), "strike"]),
+            "put_wall_gex": float(near["put_gex"].min()),
+            "call_wall_gex": float(near["call_gex"].max()),
             "table": near.assign(net=near["call_gex"] + near["put_gex"]),
         }
     builder = Builder(chain, spot, asof, em, gs, ivtab, opts["structure"], ivr, opts.get("edge_threshold", 1.5))
