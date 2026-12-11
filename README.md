@@ -53,6 +53,22 @@ Black-Scholes with flat IV; POP is a lognormal estimate; this is a research tool
 Updating: always replace app.py AND core.py together (they are versioned as a pair; app.py stops with a clear
 message if core.py is out of date). On Streamlit Cloud, commit both files, then use Manage app -> Reboot.
 
+## Gamma flip and wall levels (levels.py)
+Adds a levels read on top of the existing score; it does not change the direction score, the strategy matrix or the
+stay-out gate.
+- **Dealer map tab, "Gamma flip and walls":** flip (all-expiry GEX-profile crossing), put wall, call wall, spot vs flip,
+  position inside the wall range (0% = put wall, 100% = call wall) and a zone label such as
+  `at put wall | above flip`, with the stance that follows and invalidation levels.
+- **Strategies tab, "Level-anchored candidates":** short strikes placed against the walls instead of the expected-move
+  edge (put credit under the put wall, call credit over the call wall, condor on the walls, or debit spreads that
+  target a wall when spot is below the flip or has broken a wall). The matrix strategies also get "Level:" notes
+  saying whether each short strike has a wall buffer.
+- **Dealer map tab, "Flip / wall history test":** forward 1 / 5 session moves and how often the walls held, by zone.
+  It reads levels from the daily snapshot log (which now also stores the wall GEX sizes), or from the option-history
+  file if it has `Gamma Flip`, `GEX Put Wall` and `GEX Call Wall` columns. Closes only, so intraday touches are not
+  seen; rows with fewer than 20 observations are flagged as anecdotes.
+Tests: `python3 -I test_levels.py <folder_with_the_csvs>`.
+
 
 ## Donchian screener tab
 Seventh tab ("Donchian screener"); it also appears before any option files are loaded. It scans the S&P 500 (or your own

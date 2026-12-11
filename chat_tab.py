@@ -191,6 +191,26 @@ def _isnan(x):
         return True
 
 
+def _levels(R):
+    L = R.get("levels")
+    if not L:
+        return []
+    f, b = L["features"], L["bias"]
+    out = [f"Zone: {f['zone']}. Stance: {b['stance']}.",
+           f"Gamma flip {_fnum(f['flip'], 1)} ({L['flip_source']}), put wall {_fnum(f['put_wall'], 1)}, "
+           f"call wall {_fnum(f['call_wall'], 1)}; spot {_fnum(f['spot'], 2)}."]
+    if not _isnan(f["range_pos"]):
+        out.append(f"Spot is {f['range_pos']:.0%} of the way from the put wall to the call wall "
+                   f"({_fnum(f['wall_gap_pct'] * 100, 1)}% wide); spot vs flip {_fnum(f['flip_dist_pct'] * 100, 2, True)}%.")
+    out.extend(b["notes"])
+    for s in L["strategies"]:
+        legs = "; ".join(f"{'Buy' if l.qty > 0 else 'Sell'} {abs(l.qty)} {pd.Timestamp(l.exp).date()} "
+                         f"{_fnum(l.strike, 1)}{l.cp}" for l in s.legs)
+        out.append(f"Level-anchored candidate: {s.name} [{'eligible' if s.eligible else 'NOT ELIGIBLE'}]. Legs: {legs}. "
+                   f"Net debit {_fnum(s.debit_nat, 2, True)} (negative = credit), max loss {_fnum(s.max_loss, 0)} USD.")
+    return out
+
+
 def _screener(res, when, label, max_rows=40):
     if res is None:
         return None
@@ -299,6 +319,7 @@ def build_context(R=None, scr_res=None, scr_when=None, ich_res=None, ich_when=No
         _section(lines, "GEX by strike", lambda: _strike_gex(R))
         _section(lines, "Open-interest change detail", lambda: _oi_detail(R))
         _section(lines, "IV term structure and expected move", lambda: _term_and_em(R))
+        _section(lines, "Gamma flip / wall levels and level-anchored candidates", lambda: _levels(R))
         _section(lines, "Ranked strategies", lambda: _strategies(R))
     for res, when, label in ((scr_res, scr_when, "Donchian screener"), (ich_res, ich_when, "Ichimoku screener")):
         _section(lines, label, lambda res=res, when=when, label=label: _screener(res, when, label))
