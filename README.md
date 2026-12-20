@@ -125,6 +125,17 @@ Under the payoff chart in both "Positions & advice" (trade detail) and "Evaluate
 the change in today's value for separate front and back IV moves, P&L and breakevens at the first expiry for several back
 IV levels, and the back IV cushion at today's stock price. Files: `iv_impact.py`. Tests: `python3 test_iv_impact.py`.
 
+## Portfolio tab: delta or vega hedge
+In "Positions & advice" (trade detail, under the Greeks) the tab stress-tests the selected trade with full repricing: spot
+up / down by a third of the first-expiry expected move (delta + gamma) against parallel and front / back IV shifts of 5 pts
+(vega). The bigger worst-case loss is flagged as the main threat (within 25% counts as both; under 5% of the amount at risk
+as neither). It then lists 4-5 alternatives for that side, each with the whole trade's delta / vega / theta after the hedge,
+the cost and the max risk. Delta: buy or short shares, a single call / put, a debit vertical, a credit vertical, re-centre
+the structure. Vega: a credit vertical, an iron condor, roll the long leg nearer, trim, a short strangle (long vega); or a
+long-dated option, straddle, ATM calendar, trim, a long-dated strangle (short vega). Sliders set how much delta / vega to
+hedge (default 100% / 50%) and which expiry to hedge in. Black-Scholes, flat IV per expiry, no skew: check real quotes.
+Files: `greek_hedge.py`. Tests: `python3 test_greek_hedge.py`.
+
 ## Forward factor tab: Asset scanner
 Ranks the Liquid list, S&P 500 or your own tickers by forward factor for a 20d / 30d or 30d / 60d pair (dropdown),
 using the nearest listed expiries and ATM IV from Yahoo. Defaults: forward factor >= 20%, leg OI >= 500, names with
