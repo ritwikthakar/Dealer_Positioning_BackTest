@@ -231,6 +231,15 @@ def _iv_impact(legs, m, S, key):
     iv_impact.render(legs, m, S["today"], S["r"], S["q"], key=key)
 
 
+def _hedges(legs, m, S, key):
+    try:
+        import greek_hedge
+    except ImportError:
+        st.error("greek_hedge.py is missing. Copy it into the same folder as app.py and reboot the app.")
+        return
+    greek_hedge.render(legs, m, S, key=key, und=m.get("und", "the stock"))
+
+
 def _positions_tab(S):
     ss = st.session_state
     st.caption("One row per leg. Legs that share a trade name are analysed together (calendar, spread, condor...). "
@@ -362,6 +371,7 @@ def _detail(m, S, g):
     c[1].metric("Theta $/day", f"{gk['theta']:+,.2f}")
     c[2].metric("Vega $/vol pt", f"{gk['vega']:+,.2f}")
     c[3].metric("Gamma (shares per $1)", f"{gk['gamma']:+,.3f}")
+    _hedges(g, m, S, "pf_hg_pos")
 
     shift = st.slider("What-if: shift all IVs (vol points)", -15, 15, 0, key="pf_shift",
                       help="Moves today's curve and the first-expiry curve of calendars; expiry curves of fully expired legs do not change.")
