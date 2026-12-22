@@ -91,6 +91,24 @@ def regime_label(net, dist_flip_pct, near=1.5):
     return "Positive"
 
 
+def gamma_gauge(st_):
+    """(score, label) for one snapshot: net GEX as % of gross GEX, -100 (all put gamma) to +100 (all call gamma).
+
+    Needs no history, so it compares tickers with each other. It is not the Score & regime tab's gauge, which
+    ranks today's net GEX against the ticker's own past. Same label cut-offs: 15 / 50 / 80.
+    """
+    gross = float(st_["call"].sum() - st_["put"].sum())          # put column is negative
+    if gross <= 0:
+        return None, "n/a"
+    score = 100.0 * float(st_["net"].sum()) / gross
+    a = abs(score)
+    if a < 15:
+        return round(score), "\u26aa Neutral"
+    level = "Moderate" if a < 50 else ("Strong" if a < 80 else "Extreme")
+    dot, sign = ("\U0001F534", "negative") if score < 0 else ("\U0001F7E2", "positive")
+    return round(score), f"{dot} {level} {sign}"
+
+
 def scan_chain(ticker, spot, chain, adv_dollar=None, min_oi=1):
     """One result row (and the strike table) from a raw chain frame: columns strike, cp, oi, iv, dte, volume."""
     c = clean_chain(chain, spot, min_oi=min_oi)
@@ -101,8 +119,10 @@ def scan_chain(ticker, spot, chain, adv_dollar=None, min_oi=1):
     flip = zero_gamma(c, spot)
     dist = None if flip is None else 100.0 * (spot - flip) / spot
     calls, puts = st_.loc[st_["call"].idxmax()], st_.loc[st_["put"].idxmin()]
+    score, label = gamma_gauge(st_)
     row = {
         "ticker": ticker, "spot": round(spot, 2), "regime": regime_label(net, dist),
+        "gamma_gauge": score, "gauge_label": label,
         "net_gex_m": round(net / 1e6, 2),
         "gex_pct_adv": None if not adv_dollar else round(100.0 * net / adv_dollar, 3),
         "flip": None if flip is None else round(flip, 2),

@@ -7,7 +7,7 @@ import streamlit as st
 
 import screener_tab as dtab  # parse_tickers and the cached S&P 500 list
 
-SHOW = ["ticker", "regime", "spot", "net_gex_m", "gex_pct_adv", "flip", "spot_vs_flip_pct",
+SHOW = ["ticker", "regime", "gamma_gauge", "gauge_label", "spot", "net_gex_m", "gex_pct_adv", "flip", "spot_vs_flip_pct",
         "call_wall", "put_wall", "put_call_oi", "total_oi", "n_expiries"]
 
 
@@ -91,8 +91,12 @@ def render():
         st.info("Nothing matches these filters.")
         _notes()
         return
-    st.dataframe(view[SHOW], hide_index=True)
-    st.download_button("Download CSV", view[SHOW].to_csv(index=False).encode("utf-8"),
+    cols_shown = [c for c in SHOW if c in view]          # a scan cached before an update may lack new columns
+    st.dataframe(view[cols_shown], hide_index=True, column_config={
+        "gamma_gauge": st.column_config.NumberColumn("gamma_gauge", format="%+d", help=(
+            "Net GEX as % of gross GEX: -100 = all put gamma, +100 = all call gamma. Today's chain only, "
+            "so it differs from the history-based gauge on the Score & regime tab."))})
+    st.download_button("Download CSV", view[cols_shown].to_csv(index=False).encode("utf-8"),
                        file_name="gamma_screen.csv", mime="text/csv", key="gam_dl")
     st.caption("net_gex_m = $ millions per 1% move. spot_vs_flip_pct > 0 means spot is above the zero-gamma flip. "
                "Walls are the strikes with the largest call / put gamma.")
