@@ -1,0 +1,68 @@
+diff --git a/gamma_screener.py b/gamma_screener.py
+index 40a89ea..2f44c4c 100644
+--- a/gamma_screener.py
++++ b/gamma_screener.py
+@@ -91,6 +91,24 @@ def regime_label(net, dist_flip_pct, near=1.5):
+     return "Positive"
+ 
+ 
++def gamma_gauge(st_):
++    """(score, label) for one snapshot: net GEX as % of gross GEX, -100 (all put gamma) to +100 (all call gamma).
++
++    Needs no history, so it compares tickers with each other. It is not the Score & regime tab's gauge, which
++    ranks today's net GEX against the ticker's own past. Same label cut-offs: 15 / 50 / 80.
++    """
++    gross = float(st_["call"].sum() - st_["put"].sum())          # put column is negative
++    if gross <= 0:
++        return None, "n/a"
++    score = 100.0 * float(st_["net"].sum()) / gross
++    a = abs(score)
++    if a < 15:
++        return round(score), "\u26aa Neutral"
++    level = "Moderate" if a < 50 else ("Strong" if a < 80 else "Extreme")
++    dot, sign = ("\U0001F534", "negative") if score < 0 else ("\U0001F7E2", "positive")
++    return round(score), f"{dot} {level} {sign}"
++
++
+ def scan_chain(ticker, spot, chain, adv_dollar=None, min_oi=1):
+     """One result row (and the strike table) from a raw chain frame: columns strike, cp, oi, iv, dte, volume."""
+     c = clean_chain(chain, spot, min_oi=min_oi)
+@@ -101,8 +119,10 @@ def scan_chain(ticker, spot, chain, adv_dollar=None, min_oi=1):
+     flip = zero_gamma(c, spot)
+     dist = None if flip is None else 100.0 * (spot - flip) / spot
+     calls, puts = st_.loc[st_["call"].idxmax()], st_.loc[st_["put"].idxmin()]
++    score, label = gamma_gauge(st_)
+     row = {
+         "ticker": ticker, "spot": round(spot, 2), "regime": regime_label(net, dist),
++        "gamma_gauge": score, "gauge_label": label,
+         "net_gex_m": round(net / 1e6, 2),
+         "gex_pct_adv": None if not adv_dollar else round(100.0 * net / adv_dollar, 3),
+         "flip": None if flip is None else round(flip, 2),
+diff --git a/gamma_tab.py b/gamma_tab.py
+index c48f659..cc3c1b7 100644
+--- a/gamma_tab.py
++++ b/gamma_tab.py
+@@ -7,7 +7,7 @@ import streamlit as st
+ 
+ import screener_tab as dtab  # parse_tickers and the cached S&P 500 list
+ 
+-SHOW = ["ticker", "regime", "spot", "net_gex_m", "gex_pct_adv", "flip", "spot_vs_flip_pct",
++SHOW = ["ticker", "regime", "gamma_gauge", "gauge_label", "spot", "net_gex_m", "gex_pct_adv", "flip", "spot_vs_flip_pct",
+         "call_wall", "put_wall", "put_call_oi", "total_oi", "n_expiries"]
+ 
+ 
+@@ -91,8 +91,12 @@ def render():
+         st.info("Nothing matches these filters.")
+         _notes()
+         return
+-    st.dataframe(view[SHOW], hide_index=True)
+-    st.download_button("Download CSV", view[SHOW].to_csv(index=False).encode("utf-8"),
++    cols_shown = [c for c in SHOW if c in view]          # a scan cached before an update may lack new columns
++    st.dataframe(view[cols_shown], hide_index=True, column_config={
++        "gamma_gauge": st.column_config.NumberColumn("gamma_gauge", format="%+d", help=(
++            "Net GEX as % of gross GEX: -100 = all put gamma, +100 = all call gamma. Today's chain only, "
++            "so it differs from the history-based gauge on the Score & regime tab."))})
++    st.download_button("Download CSV", view[cols_shown].to_csv(index=False).encode("utf-8"),
+                        file_name="gamma_screen.csv", mime="text/csv", key="gam_dl")
+     st.caption("net_gex_m = $ millions per 1% move. spot_vs_flip_pct > 0 means spot is above the zero-gamma flip. "
+                "Walls are the strikes with the largest call / put gamma.")
