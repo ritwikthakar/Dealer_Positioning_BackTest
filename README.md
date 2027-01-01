@@ -140,3 +140,9 @@ Files: `greek_hedge.py`. Tests: `python3 test_greek_hedge.py`.
 Ranks the Liquid list, S&P 500 or your own tickers by forward factor for a 20d / 30d or 30d / 60d pair (dropdown),
 using the nearest listed expiries and ATM IV from Yahoo. Defaults: forward factor >= 20%, leg OI >= 500, names with
 earnings on or before the back expiry hidden. Files: `ff_assets.py`. Tests: `python3 test_ff_assets.py`.
+
+## Debit spread scanner
+Forward factor tab, "Debit spread scanner" (`spread_scanner.py`). Scans the liquid list, S&P 500 or your own tickers for
+call and put verticals whose debit is at most 40% of the strike width, ranked by expected payoff at 30-day realised
+vol divided by the debit (or reward/risk, chance of profit, breakeven distance).
+Tests: `python3 test_spread_scanner.py`.
