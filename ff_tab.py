@@ -12,7 +12,8 @@ def render():
         st.error("ff_core.py is missing. Copy it into the same folder as app.py and reboot the app.")
         return
 
-    scan_tab, asset_tab, debit_tab = st.tabs(["Pair scanner", "Asset scanner", "Debit calculator"])
+    scan_tab, asset_tab, spread_tab, debit_tab = st.tabs(["Pair scanner", "Asset scanner", "Debit spread scanner",
+                                                          "Debit calculator"])
     with scan_tab:
         _scanner(ff)
     with asset_tab:
@@ -21,6 +22,12 @@ def render():
             ff_assets.render()
         except ImportError:
             st.error("ff_assets.py is missing. Copy it into the same folder as app.py and reboot the app.")
+    with spread_tab:
+        try:
+            import spread_scanner
+            spread_scanner.render()
+        except ImportError:
+            st.error("spread_scanner.py is missing. Copy it into the same folder as app.py and reboot the app.")
     with debit_tab:
         st.subheader("Debit calculator")
         try:

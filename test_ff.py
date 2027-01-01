@@ -91,6 +91,8 @@ ff.yf_data = lambda t, *a: (341.0, closes, mk(341.0, IV), None, [])
 import ff_tab
 import ff_assets
 ff_assets.render = lambda: None          # tested in test_ff_assets.py
+import spread_scanner
+spread_scanner.render = lambda: None     # tested in test_spread_scanner.py
 import ff_debit
 ff_debit.render = lambda: None          # tested separately below
 ff_tab.render()
